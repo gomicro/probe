@@ -36,11 +36,8 @@ jobs:
       with:
         fetch-depth: 0
 
-    - name: Install Forge
-      run: go install github.com/gomicro/forge@latest
-
     - name: Test
-      run: forge test
+      run: go test -v ./...
 
   deploy:
     name: Deploy
@@ -65,13 +62,12 @@ jobs:
       with:
         fetch-depth: 0
 
-    - name: Install Forge
-      run: go install github.com/gomicro/forge@latest
-
     - name: Install GoReleaser
       uses: goreleaser/goreleaser-action@v7
       with:
         install-only: true
 
     - name: Deploy
-      run: forge deploy
+      run: |
+        printf '%s' "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
+        VERSION="${GITHUB_REF#refs/tags/}" goreleaser release
