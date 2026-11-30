@@ -1,0 +1,62 @@
+project:
+  name: probe
+
+steps:
+  build:
+    help: Build the project
+    envs:
+      CGO_ENABLED: 0
+      GOOS: '{{.Os}}'
+    cmd: >
+      go build -ldflags "-X 'github.com/gomicro/probe/cmd.Version=dev-{{.ShortSha}}' -s -w" -o {{.Project}} .
+
+  clean:
+    help: Clean generated files
+    cmd: go clean
+
+  coverage:
+    help: Generate the total code coverage
+    cmd: |
+      set -euo pipefail
+      coverage_dir="$(mktemp -d)"
+      trap 'rm -rf "$coverage_dir"' EXIT
+      mkdir -p "$coverage_dir/tmp"
+      for package in $(go list ./... | grep -v '/vendor/' | grep -v '/ext/'); do
+        go test -covermode=count -coverprofile="$coverage_dir/$(basename "$package").out" "$package"
+      done
+      printf 'mode: count\n' > "$coverage_dir/tmp/full.out"
+      tail -q -n +2 "$coverage_dir"/*.out >> "$coverage_dir/tmp/full.out"
+      go tool cover -func="$coverage_dir/tmp/full.out" | tail -n 1 | sed -e 's/^.*statements)[[:space:]]*//' -e 's/%//'
+
+  deploy:
+    help: Deploy release artifacts
+    cmd: |
+      set -euo pipefail
+      echo "Logging into Docker Hub"
+      printf '%s' "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
+      VERSION="${GITHUB_REF#refs/tags/}" goreleaser release
+
+  fmt:
+    help: Format Go code
+    cmd: go fmt ./...
+
+  install:
+    help: Install the binary
+    cmd: go install
+
+  lint:
+    help: Run golangci-lint
+    cmd: golangci-lint run ./...
+
+  test:
+    help: Run all available tests
+    steps:
+      - unit_test
+
+  unit_test:
+    help: Run unit tests
+    cmd: go test -v ./...
+
+  vet:
+    help: Run go vet
+    cmd: go vet ./...
