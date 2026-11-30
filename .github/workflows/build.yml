@@ -1,6 +1,9 @@
 name: Build
 on: [push]
 
+env:
+  GO_VERSION: "1.26"
+
 jobs:
 
   linting:
@@ -9,14 +12,14 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v2
+        uses: actions/checkout@v6
         with:
-          fetch-depth: 1
+          fetch-depth: 0
 
       - name: golangci-lint
-        uses: golangci/golangci-lint-action@v2
+        uses: golangci/golangci-lint-action@v9
         with:
-          version: v1.29
+          version: latest
 
   test:
     name: Test
@@ -24,17 +27,17 @@ jobs:
 
     steps:
     - name: Install Go
-      uses: actions/setup-go@v2
+      uses: actions/setup-go@v6
       with:
-        go-version: 1.16
+        go-version: ${{ env.GO_VERSION }}
 
     - name: Checkout
-      uses: actions/checkout@v2
+      uses: actions/checkout@v6
       with:
-        fetch-depth: 1
+        fetch-depth: 0
 
     - name: Test
-      run: make test
+      run: go test -v ./...
 
   deploy:
     name: Deploy
@@ -50,19 +53,21 @@ jobs:
     steps:
 
     - name: Install Go
-      uses: actions/setup-go@v2
+      uses: actions/setup-go@v6
       with:
-        go-version: 1.16
+        go-version: ${{ env.GO_VERSION }}
 
     - name: Checkout
-      uses: actions/checkout@v2
+      uses: actions/checkout@v6
       with:
-        fetch-depth: 1
+        fetch-depth: 0
 
     - name: Install GoReleaser
-      uses: goreleaser/goreleaser-action@v2
+      uses: goreleaser/goreleaser-action@v7
       with:
         install-only: true
 
     - name: Deploy
-      run: make deploy
+      run: |
+        printf '%s' "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
+        VERSION="${GITHUB_REF#refs/tags/}" goreleaser release
