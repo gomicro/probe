@@ -66,11 +66,12 @@ func Execute() {
 
 func probe(cmd *cobra.Command, args []string) {
 	var err error
+	ctx := cmd.Context()
 
 	if grpcFlag {
-		err = probeGrpc(args[0])
+		err = probeGrpc(ctx, args[0])
 	} else {
-		err = probeHTTP(args[0])
+		err = probeHTTP(ctx, args[0])
 	}
 
 	if err != nil {
@@ -84,7 +85,7 @@ func probe(cmd *cobra.Command, args []string) {
 	}
 }
 
-func probeHTTP(host string) error {
+func probeHTTP(ctx context.Context, host string) error {
 	pool := trust.New()
 
 	certs, err := pool.CACerts()
@@ -101,7 +102,12 @@ func probeHTTP(host string) error {
 		},
 	}
 
-	resp, err := client.Get(host)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, host, nil)
+	if err != nil {
+		return fmt.Errorf("creating http request: %v: %w", err, ErrHTTPGet)
+	}
+
+	resp, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("%w: %v", ErrHTTPGet, err.Error())
 	}
@@ -113,9 +119,7 @@ func probeHTTP(host string) error {
 	return nil
 }
 
-func probeGrpc(host string) error {
-	ctx := context.Background()
-
+func probeGrpc(ctx context.Context, host string) error {
 	opts := []grpc.DialOption{
 		grpc.WithBlock(),
 		grpc.WithInsecure(),
