@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -30,7 +31,7 @@ func TestProbe(t *testing.T) {
 				SetMethods("GET").
 				SetPayload([]byte("ok"))
 
-			err := probeHTTP(host)
+			err := probeHTTP(context.Background(), host)
 			Expect(err).NotTo(HaveOccurred())
 
 			hr := server.HitRecords()
@@ -44,7 +45,7 @@ func TestProbe(t *testing.T) {
 				SetStatus(http.StatusNotFound).
 				SetPayload([]byte("bad"))
 
-			err := probeHTTP(host)
+			err := probeHTTP(context.Background(), host)
 			Expect(err).To(HaveOccurred())
 			Expect(errors.Is(err, ErrHTTPBadStatus)).To(BeTrue())
 
