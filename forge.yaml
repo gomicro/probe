@@ -29,12 +29,8 @@ steps:
       go tool cover -func="$coverage_dir/tmp/full.out" | tail -n 1 | sed -e 's/^.*statements)[[:space:]]*//' -e 's/%//'
 
   deploy:
-    help: Deploy release artifacts
-    cmd: |
-      set -euo pipefail
-      echo "Logging into Docker Hub"
-      printf '%s' "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
-      VERSION="${GITHUB_REF#refs/tags/}" goreleaser release
+    help: Deploy release artifacts (requires a GitHub token and GHCR login)
+    cmd: goreleaser release
 
   fmt:
     help: Format Go code

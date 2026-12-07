@@ -1,10 +1,11 @@
+version: 2
 
 builds:
 - env:
     - CGO_ENABLED=0
 
   ldflags:
-    - -X "github.com/gomicro/probe/cmd.Version={{.Env.VERSION}}"
+    - -X "github.com/gomicro/probe/cmd.Version={{.Tag}}"
     - "-s -w"
 
   goos:
@@ -26,6 +27,9 @@ dockers:
 
     goarch: amd64
 
+    build_flag_templates:
+      - "--platform=linux/amd64"
+
     image_templates:
-      - "gomicro/probe:latest"
-      - "gomicro/probe:{{ .Env.VERSION }}"
+      - "ghcr.io/gomicro/probe:latest"
+      - "ghcr.io/gomicro/probe:{{ .Tag }}"
