@@ -31,6 +31,9 @@ var (
 	ErrHTTPGet = errors.New("http client: get")
 )
 
+// Version identifies the build, or dev-local when no version was injected.
+var Version = "dev-local"
+
 func init() {
 	cobra.OnInitialize(initEnvs)
 
@@ -43,8 +46,9 @@ func initEnvs() {
 }
 
 var rootCmd = &cobra.Command{
-	Use:   "probe [flags] URL",
-	Short: "Lightweight healthchecker for scratch containers",
+	Use:     "probe [flags] URL",
+	Short:   "Lightweight healthchecker for scratch containers",
+	Version: Version,
 	Args: func(cmd *cobra.Command, args []string) error {
 		if len(args) == 0 {
 			return errors.New("Expected url to access")
