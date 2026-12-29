@@ -6,14 +6,18 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
+
+	ffmt "github.com/gomicro/probe/fmt"
 
 	"github.com/gomicro/trust"
 	"github.com/spf13/cobra"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/connectivity"
+	"google.golang.org/grpc/credentials/insecure"
 	health_pb "google.golang.org/grpc/health/grpc_health_v1"
-
-	ffmt "github.com/gomicro/probe/fmt"
+	"google.golang.org/grpc/resolver"
 )
 
 var (
@@ -124,16 +128,32 @@ func probeHTTP(ctx context.Context, host string) error {
 }
 
 func probeGrpc(ctx context.Context, host string) error {
-	opts := []grpc.DialOption{
-		grpc.WithBlock(),
-		grpc.WithInsecure(),
+	target, err := url.Parse(host)
+	if err != nil || resolver.Get(target.Scheme) == nil {
+		host = "passthrough:///" + host
 	}
 
-	conn, err := grpc.DialContext(ctx, host, opts...)
+	conn, err := grpc.NewClient(host, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
-		return fmt.Errorf("%w: %v", ErrGrpcConnFailure, err.Error())
+		return fmt.Errorf("creating grpc client: %v: %w", err, ErrGrpcConnFailure)
 	}
 	defer conn.Close()
+
+	conn.Connect()
+	for {
+		if ctx.Err() != nil {
+			return fmt.Errorf("connecting to grpc service: %v: %w", ctx.Err(), ErrGrpcConnFailure)
+		}
+
+		state := conn.GetState()
+		if state == connectivity.Ready {
+			break
+		}
+
+		if !conn.WaitForStateChange(ctx, state) {
+			return fmt.Errorf("connecting to grpc service: %v: %w", ctx.Err(), ErrGrpcConnFailure)
+		}
+	}
 
 	resp, err := health_pb.NewHealthClient(conn).Check(ctx, &health_pb.HealthCheckRequest{})
 	if err != nil {
